@@ -664,7 +664,7 @@ export const SHARE_NAME = `Share: sends ${SHARE_SENDS}`;
  * The Share button's words and its accessible name. Idle, the name carries what Share sends; once
  * it has copied or failed, the name is just the words on the button, so that is what is announced.
  */
-export function shareButton(state: "" | "copied" | "failed"): {
+export function shareButton(state: "copied" | "failed" | null): {
   text: string;
   name: string | undefined;
 } {

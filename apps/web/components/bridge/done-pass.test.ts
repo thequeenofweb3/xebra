@@ -55,7 +55,7 @@ describe("DonePass: what Share sends", () => {
   });
 
   it("names the button by its words once it has copied or failed", () => {
-    expect(shareButton("")).toEqual({ text: "Share", name: SHARE_NAME });
+    expect(shareButton(null)).toEqual({ text: "Share", name: SHARE_NAME });
     expect(shareButton("copied")).toEqual({ text: "Copied", name: undefined });
     expect(shareButton("failed")).toEqual({ text: "Could not share", name: undefined });
   });
