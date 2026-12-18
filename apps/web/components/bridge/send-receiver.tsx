@@ -482,6 +482,11 @@ export const SendHold = createContext<((part: string, held: boolean) => void) | 
  */
 const typedMemos = new Map<string, { base: string; memo: string }>();
 
+/** A memo that came with a pasted payment link: the address now holds it, and the box shows it. */
+export function rememberLinkMemo(address: string, base: string, memo: string): void {
+  typedMemos.set(address, { base, memo });
+}
+
 /**
  * "Add a memo (needed for exchanges)" under a Stellar address (f.html `#memoAdd` / `#memoBox`). A
  * memo ID is carried by turning the G... address into the exchange's M... address for it; a text
@@ -512,6 +517,11 @@ export function StellarMemo({
     setMemoBase(base);
     setMemo(typed?.memo ?? "");
     setOpen(Boolean(typed));
+  }
+  // A memo set from outside (a pasted link) is shown, not left behind a closed box.
+  if (typed && typed.memo !== memo.trim()) {
+    setMemo(typed.memo);
+    setOpen(true);
   }
   const result = base ? applyMemo(base, memo) : null;
   const error = result && !result.ok ? result.error : null;

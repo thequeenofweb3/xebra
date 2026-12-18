@@ -22,6 +22,7 @@ import {
 import { friendlyAddressError, receiverRefusal } from "../../lib/address-family";
 import { formatShortDate } from "../../lib/format-locale";
 import { canReadClipboard, readPastedAddress } from "../../lib/paste-address";
+import { looksLikePaymentLink, readPaymentLink } from "../../lib/payment-link";
 import { addressGroups, shortFigure, splitFigure } from "../../lib/send-format";
 import { memoOf } from "../../lib/stellar-memo";
 import { useFlash } from "../../lib/use-flash";
@@ -37,6 +38,7 @@ import {
   SendHold,
   StellarMemo,
   SwitchChain,
+  rememberLinkMemo,
   useEchoReceiver,
   useMismatch,
   useSavedReceiver,
@@ -255,9 +257,29 @@ export function AddressField({
       t.style.height = `${t.scrollHeight}px`;
     }
   }, [value]);
+  // What a pasted payment link left: its notes, for the address it put in the field; or why it
+  // was refused, while the field still holds what it held then.
+  const [link, setLink] = useState<
+    { address: string; notes: string[] } | { refused: string; value: string } | null
+  >(null);
   const read = value.trim() !== "" && !editing;
   /** Typed, picked from the saved names, or pasted: it all lands here, so the same checks run. */
-  const change = (text: string) => onChange(text.replace(/\s+/g, ""));
+  const change = (text: string) => {
+    if (looksLikePaymentLink(text)) {
+      // A pasted link gives its recipient, never its amount: the notes say the rest.
+      const r = readPaymentLink(text.replace(/\s+/g, ""));
+      if (!r.ok) {
+        setLink({ refused: r.error, value });
+        return;
+      }
+      if (r.memo) rememberLinkMemo(r.address, r.memo.base, r.memo.id);
+      setLink({ address: r.address, notes: r.notes });
+      onChange(r.address);
+      return;
+    }
+    setLink(null);
+    onChange(text.replace(/\s+/g, ""));
+  };
   const paste = async () => {
     const pasted = await readPastedAddress(navigator);
     if (pasted.ok) change(pasted.text);
@@ -267,7 +289,10 @@ export function AddressField({
   const saved = useSavedReceiver(receiver?.to ?? "", value);
   useEchoReceiver(receiver?.to, value);
   const refusal = receiver ? receiverRefusal(value, receiver.to) : null;
+  const refused = link && "refused" in link && link.value === value ? link.refused : null;
+  const linkNotes = link && "notes" in link && link.address === value.trim() ? link.notes : [];
   const error =
+    refused ??
     refusal ??
     mismatch?.text ??
     (receiver?.error ? friendlyAddressError(receiver.error, chainName(receiver.to)) : null);
@@ -334,6 +359,15 @@ export function AddressField({
         <p className="err" id={errId} role="alert">
           {error}
         </p>
+      )}
+      {linkNotes.length > 0 && (
+        <div aria-live="polite">
+          {linkNotes.map((note) => (
+            <p className="hint" key={note}>
+              {note}
+            </p>
+          ))}
+        </div>
       )}
       <AutoTo address={value} receiver={receiver} disabled={disabled} />
       {receiver?.to === "stellar" && (
