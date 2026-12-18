@@ -16,6 +16,7 @@ import {
   useContext,
   useEffect,
   useId,
+  useReducer,
   useRef,
   useState,
 } from "react";
@@ -38,6 +39,9 @@ import {
   SendHold,
   StellarMemo,
   SwitchChain,
+  forgetLinkNotes,
+  keepLinkNotes,
+  linkNotesFor,
   rememberLinkMemo,
   useEchoReceiver,
   useMismatch,
@@ -257,27 +261,35 @@ export function AddressField({
       t.style.height = `${t.scrollHeight}px`;
     }
   }, [value]);
-  // What a pasted payment link left: its notes, for the address it put in the field; or why it
-  // was refused, while the field still holds what it held then.
-  const [link, setLink] = useState<
-    { address: string; notes: string[] } | { refused: string; value: string } | null
-  >(null);
+  // Why the last pasted payment link was refused, shown while the field it emptied stays empty.
+  const [refusedLink, setRefusedLink] = useState<string | null>(null);
+  // The same address pasted from another link changes no value, but its notes may differ.
+  const [, redraw] = useReducer((n: number) => n + 1, 0);
   const read = value.trim() !== "" && !editing;
   /** Typed, picked from the saved names, or pasted: it all lands here, so the same checks run. */
   const change = (text: string) => {
+    setPasteNote(null);
     if (looksLikePaymentLink(text)) {
       // A pasted link gives its recipient, never its amount: the notes say the rest.
       const r = readPaymentLink(text.replace(/\s+/g, ""));
       if (!r.ok) {
-        setLink({ refused: r.error, value });
+        // The old address must not stay ready to send after a link that was not taken.
+        forgetLinkNotes();
+        setRefusedLink(r.error);
+        // The field grew to fit the link while it was in it.
+        if (area.current) area.current.style.height = "auto";
+        onChange("");
         return;
       }
       if (r.memo) rememberLinkMemo(r.address, r.memo.base, r.memo.id);
-      setLink({ address: r.address, notes: r.notes });
+      keepLinkNotes(r.address, r.notes);
+      setRefusedLink(null);
+      redraw();
       onChange(r.address);
       return;
     }
-    setLink(null);
+    forgetLinkNotes();
+    setRefusedLink(null);
     onChange(text.replace(/\s+/g, ""));
   };
   const paste = async () => {
@@ -289,8 +301,8 @@ export function AddressField({
   const saved = useSavedReceiver(receiver?.to ?? "", value);
   useEchoReceiver(receiver?.to, value);
   const refusal = receiver ? receiverRefusal(value, receiver.to) : null;
-  const refused = link && "refused" in link && link.value === value ? link.refused : null;
-  const linkNotes = link && "notes" in link && link.address === value.trim() ? link.notes : [];
+  const refused = value.trim() === "" ? refusedLink : null;
+  const linkNotes = linkNotesFor(value.trim());
   const error =
     refused ??
     refusal ??

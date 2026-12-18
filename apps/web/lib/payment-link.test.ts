@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { looksLikePaymentLink, readPaymentLink } from "./payment-link";
 import { USDC_MINT_MAINNET } from "./solana-recipient";
 import { STELLAR_USDC } from "./stellar-can-hold";
-import { MEMO_TEXT_REFUSED } from "./stellar-memo";
+import { MEMO_TEXT_REFUSED, memoLeftBehind } from "./stellar-memo";
 import { readStellarRecipient } from "./stellar-recipient";
 
 const G = "GBZXN7PIRZGNMHGA7MUUUF4GWPY5AYPV6LY4UV2GL6VJGIQRXFDNMADI";
@@ -386,5 +386,41 @@ describe("hostile links", () => {
     expect(ok(`ethereum:${WALLET}?value=${long.slice(0, 1500)}`).notes[0]?.length).toBeLessThan(
       140,
     );
+  });
+});
+
+describe("links that would lose part of themselves", () => {
+  const pay = `web+stellar:pay?destination=${G}`;
+
+  it("refuses a link copied with &amp; in place of &", () => {
+    expect(error(`${pay}&amp;memo=1234&amp;memo_type=MEMO_ID`)).toMatch(/&amp;/);
+    expect(error(`solana:${SOL}?amount=1&amp;spl-token=${USDC_MINT_MAINNET}`)).toMatch(/&amp;/);
+  });
+
+  it("refuses a Stellar link with a # in it, which would cut off the memo", () => {
+    expect(error(`${pay}&msg=Invoice#42&memo=1234&memo_type=MEMO_ID`)).toMatch(/#/);
+    expect(error(`${pay}&memo_type=MEMO_ID&memo=12#34`)).toMatch(/#/);
+  });
+
+  it("refuses a memo type with no memo", () => {
+    expect(error(`${pay}&memo_type=MEMO_ID`)).toMatch(/does not include one/);
+    expect(error(`${pay}&memo=&memo_type=MEMO_ID`)).toMatch(/does not include one/);
+  });
+
+  it("says a Solana Pay reference is not attached", () => {
+    expect(ok(`solana:${SOL}?reference=${SOL}&reference=${SOL}`).notes).toEqual([
+      expect.stringMatching(/reference that Xebra does not attach/),
+    ]);
+  });
+});
+
+describe("memoLeftBehind", () => {
+  it("is true only for a memo ID shown beside the plain account", () => {
+    expect(memoLeftBehind(G, G, "1234")).toBe(true);
+    expect(memoLeftBehind(M_1234, G, "1234")).toBe(false);
+    expect(memoLeftBehind(G, G, "")).toBe(false);
+    // A text memo holds Next with its own reason, so it stays in the box.
+    expect(memoLeftBehind(G, G, "order seven")).toBe(false);
+    expect(memoLeftBehind("", null, "1234")).toBe(false);
   });
 });

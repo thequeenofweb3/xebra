@@ -39,6 +39,9 @@ const NOT_A_LINK = "That is not a payment link we can read.";
 const HIDDEN_LINK =
   "This link has hidden characters in it, so it is not safe to read. Ask for it again.";
 const TWICE = "This link asks for the same thing twice. Ask for a new one.";
+const ESCAPED =
+  "This link has &amp; where it should have &, so part of it would be lost. Ask for it again.";
+const CUT = "This link has a # in it, so part of it would be lost. Ask for a new one.";
 
 /** Whether the text starts like a payment link (so the form should read it as one). */
 export function looksLikePaymentLink(input: string): boolean {
@@ -73,9 +76,14 @@ export function readPaymentLink(input: string): PaymentLink {
   } catch {
     // A broken escape is left to the readers below, which refuse what they cannot read.
   }
+  // Copied out of a web page's code, every `&` reads `&amp;` and the names after it are not known.
+  if (/&amp;/i.test(text)) return refuse(ESCAPED);
   // The scheme is case-insensitive (RFC 3986). Nothing after it is: base58 and hex bodies keep
   // their case, so a typo is not hidden by lower-casing.
   const scheme = (m[1] ?? "").toLowerCase();
+  // A `#` ends a link's query. In a Stellar link whatever follows can be the memo, or the rest of
+  // it, so it is refused rather than cut off.
+  if (scheme === "web+stellar" && (m[2] ?? "").includes("#")) return refuse(CUT);
   const rest = (m[2] ?? "").replace(/#[\s\S]*$/, "");
   const q = rest.indexOf("?");
   const head = q === -1 ? rest : rest.slice(0, q);
@@ -124,7 +132,15 @@ function readSep7(op: string, params: URLSearchParams): PaymentLink {
     notes.push(`The link asks to be paid in ${asset}, not USDC.`);
   }
 
-  if (!memo) return { ok: true, scheme: "stellar", address: to.address, notes };
+  if (!memo) {
+    // A type with no memo means the memo went missing on the way.
+    if (memoType !== null) {
+      return refuse(
+        "This link says it has a memo but does not include one. Ask the sender for it.",
+      );
+    }
+    return { ok: true, scheme: "stellar", address: to.address, notes };
+  }
 
   // A memo rides in an M... address, and an M... address already carries one: two ids would be
   // two answers to "which deposit is this".
@@ -266,5 +282,11 @@ function readSolanaPay(path: string, params: URLSearchParams): PaymentLink {
   }
   // A Solana memo has no field here: it is shown so it is not silently lost.
   if (memo) notes.push(`The link has a memo (${shown(memo)}) that Xebra cannot attach on Solana.`);
+  // A shop can put a reference here to find the payment. It is not attached, so it is said.
+  if (params.has("reference")) {
+    notes.push(
+      "The link has a payment reference that Xebra does not attach. Tell the receiver you have paid.",
+    );
+  }
   return { ok: true, scheme: "solana", address: path, notes };
 }
