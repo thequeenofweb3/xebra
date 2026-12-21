@@ -5,6 +5,8 @@ import { SiteFooter } from "../../components/site/site-footer";
 import { ContentHeader } from "../../components/site/site-nav";
 import { env } from "../../lib/env";
 import { formatInteger, formatUsdcDisplay, formatUtcDateTime } from "../../lib/format-locale";
+import { type MessageKey, t as msg } from "../../lib/i18n";
+import { rich } from "../../lib/i18n/rich";
 import { readRecordJson } from "../../lib/server/transfers-store";
 import { pageMetadata } from "../../lib/site";
 import {
@@ -21,9 +23,8 @@ import { sourcesOff } from "./sources-off";
 export const revalidate = 1800;
 
 export const metadata = pageMetadata({
-  title: "Transfers",
-  description:
-    "Every Xebra transfer we can prove on chain, read from the chains. Each row links to its transactions on the chains' own explorers.",
+  title: msg("transfers.metaTitle"),
+  description: msg("transfers.metaDescription"),
   path: "/transfers",
 });
 
@@ -37,15 +38,18 @@ const usdc = (n: number | null) =>
   n === null ? null : formatUsdcDisplay(n, { minDecimals: 2, maxDecimals: n < 1 ? 4 : 2 });
 
 function proofLabel(t: RecordedTransfer): string {
-  if (t.proof === "contract") return "Xebra's contract";
-  if (t.proof === "fee-in-burn") return "Fee in the same transaction";
-  if (t.proof === "relayed") return "Delivered by Xebra";
-  if (t.proof === "listed") return "Early transfer";
-  return t.tagged ? "Tagged fee payment" : "Fee payment";
+  if (t.proof === "contract") return msg("transfers.proof.contract");
+  if (t.proof === "fee-in-burn") return msg("transfers.proof.feeInBurn");
+  if (t.proof === "relayed") return msg("transfers.proof.relayed");
+  if (t.proof === "listed") return msg("transfers.proof.listed");
+  return msg(t.tagged ? "transfers.proof.tagged" : "transfers.proof.fee");
 }
 
-const count = (n: number, one: string, many: string) =>
-  `${formatInteger(n)} ${n === 1 ? one : many}`;
+const count = (n: number, one: MessageKey, many: MessageKey) =>
+  msg(n === 1 ? one : many, undefined, { count: formatInteger(n) });
+
+const transferCount = (n: number) =>
+  count(n, "transfers.count.transferOne", "transfers.count.transferMany");
 
 const when = (iso: string) => formatUtcDateTime(iso);
 
@@ -67,30 +71,35 @@ export default async function Page({
       <main id="content" className="mx-auto w-full max-w-4xl px-4 pt-14 sm:px-5 sm:pt-20">
         <h1 className="text-3xl font-semibold tracking-tight text-balance text-bone sm:text-4xl">
           {totals && totals.transfers > 0
-            ? `${count(totals.transfers, "transfer", "transfers")} across ${count(totals.chains, "chain", "chains")}`
-            : "Xebra transfers, on chain"}
+            ? msg("transfers.heading", undefined, {
+                transfers: transferCount(totals.transfers),
+                chains: count(
+                  totals.chains,
+                  "transfers.count.chainOne",
+                  "transfers.count.chainMany",
+                ),
+              })
+            : msg("transfers.headingEmpty")}
         </h1>
         <p className="mt-4 max-w-[60ch] text-[0.9375rem] leading-relaxed text-pretty text-bone/60">
-          Every transfer made with Xebra that we can prove on chain, including the team&rsquo;s own.
-          Each row opens on the chain&rsquo;s own explorer, so you can check it without trusting
-          this page.
+          {msg("transfers.intro")}
         </p>
 
         <form
           method="get"
           action="/transfers"
           className="mt-8 flex flex-col gap-2 sm:flex-row sm:items-center"
-          aria-label="Find a transfer by transaction hash"
+          aria-label={msg("transfers.lookup.form")}
         >
           <label htmlFor="tx-lookup" className="sr-only">
-            Transaction hash
+            {msg("transfers.lookup.label")}
           </label>
           <input
             id="tx-lookup"
             name="tx"
             type="text"
             defaultValue={params.tx ?? ""}
-            placeholder="Paste a Stellar, EVM, Solana, Sui, or Aptos transaction hash"
+            placeholder={msg("transfers.lookup.placeholder")}
             autoComplete="off"
             spellCheck={false}
             className="w-full flex-1 border border-bone/20 bg-transparent px-3 py-2 text-sm text-bone placeholder:text-bone/40"
@@ -99,16 +108,18 @@ export default async function Page({
             type="submit"
             className="border border-bone/30 px-4 py-2 text-sm font-medium text-bone hover:border-bone/60"
           >
-            Find receipt
+            {msg("transfers.lookup.submit")}
           </button>
         </form>
         {(lookup.kind === "missing" || lookup.kind === "unreadable") && (
           <output className="mt-3 block text-sm text-bone/70">
-            {lookup.kind === "missing"
-              ? "That transaction hash is not in the public record yet. "
-              : "The record could not be read right now. "}
+            {msg(
+              lookup.kind === "missing"
+                ? "transfers.lookup.missing"
+                : "transfers.lookup.unreadable",
+            )}
             <Link href={lookup.claimHref} className="underline">
-              Check or claim it at /claim
+              {msg("transfers.lookup.claim")}
             </Link>
             .
           </output>
@@ -116,22 +127,31 @@ export default async function Page({
 
         {!result.ok ? (
           <div className="mt-12 border border-bone/15 p-5 text-sm leading-relaxed text-bone/70">
-            The record could not be read just now. Try again in a few minutes.
+            {msg("transfers.unreadable")}
           </div>
         ) : (
           <>
             <dl className="mt-12 grid grid-cols-2 gap-6 border-y border-bone/10 py-6 sm:grid-cols-4">
-              <Stat label="Transfers" value={formatInteger(result.record.totals.transfers)} />
-              <Stat label="USDC moved" value={usdc(result.record.totals.usdcSent) ?? "0"} />
-              <Stat label="Chains" value={formatInteger(result.record.totals.chains)} />
-              <Stat label="Routes" value={formatInteger(result.record.totals.routes)} />
+              <Stat
+                label={msg("transfers.stat.transfers")}
+                value={formatInteger(result.record.totals.transfers)}
+              />
+              <Stat
+                label={msg("transfers.stat.moved")}
+                value={usdc(result.record.totals.usdcSent) ?? "0"}
+              />
+              <Stat
+                label={msg("transfers.stat.chains")}
+                value={formatInteger(result.record.totals.chains)}
+              />
+              <Stat
+                label={msg("transfers.stat.routes")}
+                value={formatInteger(result.record.totals.routes)}
+              />
             </dl>
 
             {result.record.transfers.length === 0 ? (
-              <p className="mt-10 text-sm text-bone/60">
-                No transfers recorded yet. A transfer shows up here at the next update, which can
-                take some hours.
-              </p>
+              <p className="mt-10 text-sm text-bone/60">{msg("transfers.empty")}</p>
             ) : (
               <TransferList transfers={result.record.transfers} off={sourcesOff()} />
             )}
@@ -140,73 +160,88 @@ export default async function Page({
               .filter(([, c]) => c.counted > c.listed)
               .map(([chain, c]) => (
                 <p key={chain} className="mt-6 max-w-[65ch] text-xs leading-relaxed text-bone/50">
-                  Xebra&rsquo;s {chainName(chain) ?? chain} contracts have counted{" "}
-                  {count(c.counted, "transfer", "transfers")}; {c.listed}{" "}
-                  {c.listed === 1 ? "is" : "are"} listed here.{" "}
+                  {msg(
+                    c.listed === 1 ? "transfers.counted.listedOne" : "transfers.counted.listedMany",
+                    undefined,
+                    {
+                      chain: chainName(chain) ?? chain,
+                      transfers: transferCount(c.counted),
+                      listed: String(c.listed),
+                    },
+                  )}{" "}
                   {c.counted - c.listed === 1
-                    ? "The other one was sent from a wallet this list cannot look up yet."
-                    : `The other ${c.counted - c.listed} were sent from wallets this list cannot look up yet.`}
+                    ? msg("transfers.counted.otherOne")
+                    : msg("transfers.counted.otherMany", undefined, {
+                        count: String(c.counted - c.listed),
+                      })}
                 </p>
               ))}
             {Object.keys(result.record.contracts).length === 0 &&
               Object.entries(result.record.coverage).map(([source, since]) => (
                 <p key={source} className="mt-6 text-xs text-bone/50">
-                  {chainName(source) ?? source} transfers before {when(since)} UTC are not in this
-                  list yet.
+                  {msg("transfers.coverage", undefined, {
+                    chain: chainName(source) ?? source,
+                    date: when(since),
+                  })}
                 </p>
               ))}
             <p className="mt-2 text-xs text-bone/40">
-              Last read from the chains {when(result.record.updatedAt)} UTC.
+              {msg("transfers.lastRead", undefined, { date: when(result.record.updatedAt) })}
             </p>
           </>
         )}
 
         <section className="mt-16 max-w-[65ch] space-y-3 text-sm leading-relaxed text-bone/60">
-          <h2 className="text-base font-medium text-bone">How a row proves it was Xebra</h2>
+          <h2 className="text-base font-medium text-bone">{msg("transfers.proofHeading")}</h2>
           <p>
-            <span className="text-bone">Xebra&rsquo;s contract:</span> from Stellar and Arc, the
-            transfer goes through Xebra&rsquo;s own contract, which records it.
+            <span className="text-bone">{msg("transfers.explain.contractTerm")}</span>{" "}
+            {msg("transfers.explain.contract")}
           </p>
           <p>
-            <span className="text-bone">Fee in the same transaction:</span> from Solana and Sui,
-            Circle&rsquo;s burn and Xebra&rsquo;s fee are one transaction. Solana&rsquo;s also
-            carries the note <code className="font-mono text-bone/80">xebra</code>.
+            <span className="text-bone">{msg("transfers.explain.feeInBurnTerm")}</span>{" "}
+            {rich("transfers.explain.feeInBurn", {
+              note: <code className="font-mono text-bone/80">xebra</code>,
+            })}
           </p>
           <p>
-            <span className="text-bone">Tagged fee payment:</span> from other EVM chains, the fee is
-            paid in its own transaction marked with Xebra&rsquo;s code. A sender who declines that
-            payment does not appear here.
+            <span className="text-bone">{msg("transfers.explain.taggedTerm")}</span>{" "}
+            {msg("transfers.explain.tagged")}
           </p>
           <p>
-            <span className="text-bone">Delivered by Xebra:</span> into Stellar, Xebra&rsquo;s own
-            account signed the transaction that delivered the USDC. The row links the send and the
-            delivery.
+            <span className="text-bone">{msg("transfers.explain.relayedTerm")}</span>{" "}
+            {msg("transfers.explain.relayed")}
           </p>
           <p>
-            <span className="text-bone">Early transfer:</span> sent before the route had a Xebra
-            contract or fee. Circle&rsquo;s own record confirms it, and the row links the send and
-            the delivery so you can check both.
+            <span className="text-bone">{msg("transfers.explain.listedTerm")}</span>{" "}
+            {msg("transfers.explain.listed")}
           </p>
           <p>
-            The list is read from the chains by{" "}
-            <a href={SOURCE_CODE} className="text-signal underline underline-offset-2">
-              open source code
-            </a>{" "}
-            and is also available{" "}
-            <a href={TRANSFERS_RECORD_PATH} className="text-signal underline underline-offset-2">
-              as a file
-            </a>
-            . Fees are explained on{" "}
-            <Link href="/fees" className="text-signal underline underline-offset-2">
-              fees
-            </Link>
-            .
+            {rich("transfers.source", {
+              code: (
+                <a href={SOURCE_CODE} className="text-signal underline underline-offset-2">
+                  {msg("transfers.source.code")}
+                </a>
+              ),
+              file: (
+                <a
+                  href={TRANSFERS_RECORD_PATH}
+                  className="text-signal underline underline-offset-2"
+                >
+                  {msg("transfers.source.file")}
+                </a>
+              ),
+              fees: (
+                <Link href="/fees" className="text-signal underline underline-offset-2">
+                  {msg("transfers.source.fees")}
+                </Link>
+              ),
+            })}
           </p>
         </section>
       </main>
       <SiteFooter
         wrapperContractId={env.cctpWrapperContractId}
-        contractLabel="Stellar contract"
+        contractLabel={msg("transfers.stellarContract")}
         wide
       />
     </>
@@ -231,23 +266,21 @@ function TransferList({
     <div className="mt-10">
       {transfers.some((t) => finish(t)) && (
         <p className="mb-8 max-w-[65ch] text-sm leading-relaxed text-pretty text-ink2">
-          This list does not record every delivery, so a row with only one transaction may already
-          have arrived. If it has not,{" "}
-          <span className="font-medium text-bone">Finish it yourself</span> opens the page that
-          completes it from your own wallet: once Circle signs a transfer, anyone can finish it. If
-          it already arrived, that page says so before you sign anything.
+          {rich("transfers.unrecorded", {
+            finish: <span className="font-medium text-bone">{msg("transfers.finish")}</span>,
+          })}
         </p>
       )}
       {/* Wide screens: a table. */}
       <table className="hidden w-full text-left text-sm md:table">
         <thead>
           <tr className="text-xs text-bone/45">
-            <th className="pb-3 font-normal">When (UTC)</th>
-            <th className="pb-3 font-normal">Route</th>
-            <th className="pb-3 text-right font-normal">Sent</th>
-            <th className="pb-3 text-right font-normal">Xebra fee</th>
-            <th className="pb-3 pl-6 font-normal">Proof</th>
-            <th className="pb-3 font-normal">Transactions</th>
+            <th className="pb-3 font-normal">{msg("transfers.column.when")}</th>
+            <th className="pb-3 font-normal">{msg("transfers.column.route")}</th>
+            <th className="pb-3 text-right font-normal">{msg("transfers.column.sent")}</th>
+            <th className="pb-3 text-right font-normal">{msg("transfers.column.fee")}</th>
+            <th className="pb-3 pl-6 font-normal">{msg("transfers.column.proof")}</th>
+            <th className="pb-3 font-normal">{msg("transfers.column.transactions")}</th>
           </tr>
         </thead>
         <tbody className="divide-y divide-bone/[0.07]">
@@ -281,11 +314,15 @@ function TransferList({
               </Link>
             </p>
             <p className="mt-1 font-mono tabular-nums text-bone/80">
-              {usdc(t.amount) ? `${usdc(t.amount)} USDC` : "Amount not on chain"}
-              {usdc(t.xebraFee) ? `, fee ${usdc(t.xebraFee)}` : ""}
+              {usdc(t.amount)
+                ? msg("transfers.amount", undefined, { amount: usdc(t.amount) ?? "" })
+                : msg("transfers.noAmount")}
+              {usdc(t.xebraFee)
+                ? msg("transfers.fee", undefined, { amount: usdc(t.xebraFee) ?? "" })
+                : ""}
             </p>
             <p className="mt-1 text-xs text-bone/50">
-              {when(t.at)} UTC. {proofLabel(t)}.
+              {msg("transfers.rowMeta", undefined, { date: when(t.at), proof: proofLabel(t) })}
             </p>
             <p className="mt-1">
               <TxLinks t={t} />
@@ -301,7 +338,9 @@ function TransferList({
 function route(t: RecordedTransfer): string {
   const from = chainName(t.source) ?? t.source;
   const to = chainName(t.to);
-  return to ? `${from} to ${to}` : `From ${from}`;
+  return to
+    ? msg("transfers.route", undefined, { from, to })
+    : msg("transfers.routeFrom", undefined, { from });
 }
 
 /** The route opens the transfer's receipt. */
@@ -320,7 +359,7 @@ function TxLinks({ t }: { t: RecordedTransfer }) {
       </a>
       {t.deliveryTx && t.deliveryTxUrl ? (
         <>
-          <span className="px-1.5 text-xs text-bone/55">then</span>
+          <span className="px-1.5 text-xs text-bone/55">{msg("transfers.then")}</span>
           <a href={t.deliveryTxUrl} target="_blank" rel="noopener noreferrer" className={LINK}>
             {short(t.deliveryTx)}
           </a>
@@ -341,7 +380,7 @@ function FinishLink({ href, className }: { href: string | null; className: strin
       href={href}
       className={`${className} min-h-11 items-center justify-center whitespace-nowrap rounded-full border border-line bg-field px-4 text-sm font-semibold text-bone transition-colors duration-400 ease-haptic hover:bg-line active:translate-y-px focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-signal`}
     >
-      Finish it yourself
+      {msg("transfers.finish")}
     </Link>
   );
 }
