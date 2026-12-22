@@ -106,7 +106,7 @@ const view = (props: { delivered?: boolean; domain?: number | null }) =>
       sourceTxUrl: "https://example.com/s",
       deliveryTxUrl: props.delivered ? "https://example.com/d" : null,
     },
-    figures: { sent: "25.00 USDC", fees: "0.0025 USDC", date: "4 Dec 2026" },
+    figures: { sent: "25.00 USDC", fees: "0.0025 USDC", arrival: null, date: "4 Dec 2026" },
     domain: props.domain === undefined ? 6 : props.domain,
     finish: "/claim?tx=x",
     shareUrl: "https://example.com/r",

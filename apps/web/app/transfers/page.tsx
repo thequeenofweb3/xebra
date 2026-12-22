@@ -37,7 +37,14 @@ const chainName = (id: string | null) =>
 const usdc = (n: number | null) =>
   n === null ? null : formatUsdcDisplay(n, { minDecimals: 2, maxDecimals: n < 1 ? 4 : 2 });
 
+/** An amount with its coin where the coin is not USDC (the page's own unit, so USDC stays bare). */
+const withCoin = (n: number | null, coin: string) => {
+  const text = usdc(n);
+  return text !== null && coin !== "USDC" ? `${text} ${coin}` : text;
+};
+
 function proofLabel(t: RecordedTransfer): string {
+  if (t.proof === "layerzero") return msg("transfers.proof.layerzero");
   if (t.proof === "contract") return msg("transfers.proof.contract");
   if (t.proof === "fee-in-burn") return msg("transfers.proof.feeInBurn");
   if (t.proof === "relayed") return msg("transfers.proof.relayed");
@@ -292,8 +299,12 @@ function TransferList({
                   {route(t)}
                 </Link>
               </td>
-              <td className="py-3 text-right font-mono tabular-nums">{usdc(t.amount) ?? "-"}</td>
-              <td className="py-3 text-right font-mono tabular-nums">{usdc(t.xebraFee) ?? "-"}</td>
+              <td className="py-3 text-right font-mono tabular-nums">
+                {withCoin(t.amount, t.coin) ?? "-"}
+              </td>
+              <td className="py-3 text-right font-mono tabular-nums">
+                {withCoin(t.xebraFee, t.coin) ?? "-"}
+              </td>
               <td className="py-3 pl-6 text-bone/60">{proofLabel(t)}</td>
               <td className="py-3 whitespace-nowrap">
                 <TxLinks t={t} />
@@ -315,7 +326,7 @@ function TransferList({
             </p>
             <p className="mt-1 font-mono tabular-nums text-bone/80">
               {usdc(t.amount)
-                ? msg("transfers.amount", undefined, { amount: usdc(t.amount) ?? "" })
+                ? msg("transfers.amount", undefined, { amount: usdc(t.amount) ?? "", coin: t.coin })
                 : msg("transfers.noAmount")}
               {usdc(t.xebraFee)
                 ? msg("transfers.fee", undefined, { amount: usdc(t.xebraFee) ?? "" })

@@ -16,7 +16,7 @@ type Props = {
     sourceTxUrl: string;
     deliveryTxUrl: string | null;
   };
-  figures: { sent: string | null; fees: string | null; date: string };
+  figures: { sent: string | null; fees: string | null; date: string; arrival: string | null };
   /** The CCTP domain to ask Circle with, `"stellar"` for a Stellar burn, `null` when it cannot be asked. */
   domain: number | "stellar" | null;
   /** The claim page link, when it can finish this transfer. */
@@ -83,6 +83,7 @@ export function ReceiptView({ transfer: t, figures, domain, finish, shareUrl }: 
   ];
   const strip = [
     ...(figures.fees ? [{ label: msg("receipt.fees"), value: figures.fees }] : []),
+    ...(figures.arrival ? [{ label: msg("receipt.arrival"), value: figures.arrival }] : []),
     { label: msg("receipt.date"), value: figures.date },
   ];
 
