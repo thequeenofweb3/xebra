@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useRef } from "react";
 import { t } from "../../lib/i18n";
 import { cn } from "../ui/cn";
+import { LanguageSwitcher } from "./language-switcher";
 import { NAV_SM } from "./nav-classes";
 import { ThemeSwitch } from "./theme-switch";
 
@@ -81,6 +82,7 @@ export function SiteMenu({
             </li>
           ))}
         </ul>
+        <LanguageSwitcher onPick={close} className="px-3.5 py-2" />
         {themer && (
           <div className="site-themer">
             <span>{t("theme.label")}</span>
